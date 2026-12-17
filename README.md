@@ -1,9 +1,24 @@
-# Chat Minimize
+# 聊天窗口最小化
 
-An unofficial Windows x64 mod for Everywhere. Adds a minimize button to the left of Close in the floating chat window. Use the Windows taskbar to restore the same chat.
+[English](README.en.md)
 
-Build with the .NET 11 SDK against Everywhere `1.0.0-canary.20261215.41`: `dotnet build -c Release -t:EverywherePack`. Use `-p:EverywhereHost="path"` if Everywhere is installed elsewhere. Import the generated ZIP under **Mods → Import**.
+这是一个非官方 Everywhere 模组。在 Windows 浮动聊天窗口的「×」左侧添加「—」。点击后，当前聊天最小化至 Windows 任务栏；点击任务栏上的 Everywhere 窗口即可恢复。
 
-This mod targets a specific host version because it uses the floating chat title bar structure and focus handling. It does not read chat content, use the network, or collect data.
+## 构建与导入
 
-Disabling or updating the mod may require restarting Everywhere to finish unloading it.
+需要 .NET 11 SDK 和 Windows x64 Everywhere。在项目目录运行 `dotnet build -c Release -t:EverywherePack`。如安装目录不同，可通过 `-p:EverywhereHost="路径"` 指定含 `mod-host.json` 的目录。
+
+在主窗口的「模组 → 导入」选择生成的 `makitoid.chat-minimize-0.1.1.zip`。
+
+清单允许 Everywhere `1.0.x`（含 `1.0.0` 预发行版）、Mod API `1.x`。实际验证版本为 `1.0.0-canary.20261215.41`。其他版本如无法安全匹配聊天标题栏或失焦处理，模组会跳过添加按钮，并在日志中记录原因。
+
+禁用或更新时，宿主可能要求重启 Everywhere 以完成卸载。若看到重启提示，按提示操作即可。
+
+## 验收清单
+
+1. 导入并启用模组，打开浮动聊天窗口，确认「—」在「×」左边。
+2. 在未固定、不置顶和置顶模式下点击「—」，确认可从任务栏恢复同一个聊天。
+3. 确认「×」、快捷键、标题栏拖动和未固定窗口的普通失焦隐藏仍正常。
+4. 禁用并重新启用模组，确认按钮正确移除且不重复添加。
+
+本模组不读取会话内容，不联网，也不收集数据。

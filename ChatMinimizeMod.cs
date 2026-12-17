@@ -1,15 +1,18 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Everywhere.Modding.Abstractions;
 using Everywhere.Views;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using MonoMod.RuntimeDetour;
 using Tabler.Avalonia;
 
@@ -19,7 +22,7 @@ namespace Makitoid.ChatMinimize;
 public sealed class ChatMinimizeMod : IMod, IAsyncDisposable
 {
     private IModContext? _context;
-    private ChatWindow? _window;
+    private Window? _window;
     private StackPanel? _buttons;
     private Button? _button;
     private Hook? _lostFocusHook;
@@ -33,7 +36,7 @@ public sealed class ChatMinimizeMod : IMod, IAsyncDisposable
 
         _context = context;
         await Dispatcher.UIThread.InvokeAsync(
-            () => Attach(context.Services.GetRequiredService<ChatWindow>()),
+            () => AttachIfCompatible(context.Services),
             DispatcherPriority.Normal,
             cancellationToken);
     }
@@ -56,15 +59,41 @@ public sealed class ChatMinimizeMod : IMod, IAsyncDisposable
         }
     }
 
-    private void Attach(ChatWindow window)
+    private void AttachIfCompatible(IServiceProvider services)
     {
-        if (window.TitleBarContent is not Border { Child: DockPanel dock })
+        try
+        {
+            Attach(services);
+        }
+        catch (Exception exception) when (exception is TypeLoadException or MissingMemberException or
+            FileNotFoundException or FileLoadException or InvalidOperationException or ArgumentException or NotSupportedException)
+        {
+            Detach();
+            services.GetService<ILoggerFactory>()?.CreateLogger("Makitoid.ChatMinimize").LogWarning(
+                exception, "Chat Minimize is inactive because this host's floating chat UI could not be extended safely.");
+        }
+    }
+
+    // Keep calls into version-sensitive host types out of the compatibility wrapper's JIT body.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Attach(IServiceProvider services)
+    {
+        var window = services.GetRequiredService<ChatWindow>();
+        if (window.TitleBarContent is not Control titleBar)
             throw new InvalidOperationException("The floating chat title bar could not be found.");
 
-        var buttons = dock.Children.OfType<StackPanel>().FirstOrDefault(panel =>
-            DockPanel.GetDock(panel) == Dock.Right && panel.Children.OfType<Button>().Any(IsCloseButton));
-        if (buttons is null || buttons.Children.OfType<Button>().FirstOrDefault(IsCloseButton) is not { } close)
-            throw new InvalidOperationException("The floating chat close button could not be found.");
+        var rows = titleBar.GetLogicalDescendants().Prepend(titleBar).OfType<StackPanel>()
+            .Where(panel => panel.Orientation == Orientation.Horizontal)
+            .SelectMany(panel => panel.Children.OfType<Button>().Select(button => (Panel: panel, Button: button)))
+            .ToArray();
+        var matches = rows.Where(pair => pair.Button.Classes.Contains("Close")).ToArray();
+        if (matches.Length == 0)
+            matches = rows.Where(pair => pair.Button.Content is TablerIcon { Kind: TablerIconKind.X }).ToArray();
+        if (matches.Length != 1)
+            throw new InvalidOperationException("A unique floating chat close button could not be found.");
+
+        var (buttons, close) = matches[0];
+        if (buttons.Children.OfType<Button>().Any(IsMinimizeButton)) return;
 
         var lostFocus = typeof(ChatWindow).GetMethod(
             "OnLostFocus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
@@ -106,7 +135,9 @@ public sealed class ChatMinimizeMod : IMod, IAsyncDisposable
         buttons.Children.Insert(buttons.Children.IndexOf(close), button);
     }
 
-    private static bool IsCloseButton(Button button) => button.Classes.Contains("Close");
+    private static bool IsMinimizeButton(Button button) =>
+        button.Name?.Contains("Minimize", StringComparison.OrdinalIgnoreCase) == true ||
+        button.Content is TablerIcon { Kind: TablerIconKind.Minus };
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)
     {
