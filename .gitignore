@@ -1,0 +1,4 @@
+bin/
+obj/
+Everywhere.local.props
+*.user

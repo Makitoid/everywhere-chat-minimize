@@ -1,0 +1,28 @@
+<Project Sdk="Everywhere.Modding.Sdk/1.0.0-beta.4">
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <EverywhereHost Condition="'$(EverywhereHost)' == ''">D:\Program Files\Everywhere</EverywhereHost>
+    <EverywhereHostVersion>[1.0.0-canary.20261215.41]</EverywhereHostVersion>
+    <EverywhereModId>makitoid.chat-minimize</EverywhereModId>
+    <EverywhereModAuthor>Makitoid</EverywhereModAuthor>
+    <EverywhereModRepository>https://github.com/Makitoid/everywhere-chat-minimize</EverywhereModRepository>
+    <EverywhereModLicense>MIT</EverywhereModLicense>
+    <EverywhereModLicenseFile>LICENSE</EverywhereModLicenseFile>
+    <EverywhereModEntryType>Makitoid.ChatMinimize.ChatMinimizeMod</EverywhereModEntryType>
+    <EverywhereModCategory>appearance</EverywhereModCategory>
+    <EverywhereModPlatform>win-x64</EverywhereModPlatform>
+    <EverywhereModIcon>icon.svg</EverywhereModIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EverywhereModLocalization Include="en">
+      <Name>Chat Minimize</Name>
+      <Description>Adds a minimize-to-taskbar button to the floating chat window on Windows.</Description>
+      <Readme>README.md</Readme>
+    </EverywhereModLocalization>
+    <EverywhereModLocalization Include="zh-hans">
+      <Name>聊天窗口最小化</Name>
+      <Description>在 Windows 浮动聊天窗口的右上角添加最小化到任务栏按钮。</Description>
+      <Readme>README.zh-hans.md</Readme>
+    </EverywhereModLocalization>
+  </ItemGroup>
+</Project>

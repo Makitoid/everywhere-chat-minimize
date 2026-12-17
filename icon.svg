@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title desc">
+  <title id="title">Chat Minimize</title>
+  <desc id="desc">A blue outlined chat window with a compact minimize-to-taskbar badge.</desc>
+  <rect width="128" height="128" rx="28" fill="#E7F0FF"/>
+  <g stroke="#245CB4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="22" y="25" width="79" height="58" rx="8" fill="#FFFFFF"/>
+    <path d="M25 43h73M78 34h11" fill="none"/>
+    <path d="M33 55h24m-24 12h15" stroke="#92B5EB" fill="none"/>
+    <path d="M55 85v15m-13 0h26" fill="none"/>
+  </g>
+  <rect x="71" y="66" width="41" height="40" rx="10" fill="#245CB4" stroke="#E7F0FF" stroke-width="5"/>
+  <path d="M91.5 76v12m-5-4 5 5 5-5m-11 13h12" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

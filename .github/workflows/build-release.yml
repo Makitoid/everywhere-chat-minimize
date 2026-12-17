@@ -1,0 +1,103 @@
+name: Build and release mod
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mod-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '11.0.101'
+
+      - name: Prepare pinned Everywhere host
+        shell: pwsh
+        run: |
+          $version = 'v1.0.0-canary.20261215.41'
+          $asset = "Everywhere-Windows-x64-$version.zip"
+          $archive = Join-Path $env:RUNNER_TEMP $asset
+          $hostRoot = Join-Path $env:RUNNER_TEMP 'everywhere-host'
+          Invoke-WebRequest "https://github.com/Sylinko/Everywhere/releases/download/$version/$asset" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ine '323e778775756863f13e38c9d5f639846eac754745b8cbc1a829fe5422f608d3') {
+            throw 'Everywhere host archive SHA-256 mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $hostRoot
+          $manifests = @(Get-ChildItem -LiteralPath $hostRoot -Filter mod-host.json -Recurse -File)
+          if ($manifests.Count -ne 1) { throw 'Expected exactly one Everywhere host manifest.' }
+          "EVERYWHERE_HOST_DIR=$($manifests[0].DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: Pack mod and check tag
+        shell: pwsh
+        run: |
+          $project = [xml](Get-Content -Raw ChatMinimize.csproj)
+          $version = $project.Project.PropertyGroup.Version
+          $modId = $project.Project.PropertyGroup.EverywhereModId
+          if ($version -cnotmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version") {
+            throw 'The release tag must match the stable version in ChatMinimize.csproj.'
+          }
+          dotnet build -c Release -t:EverywherePack "-p:EverywhereHost=$env:EVERYWHERE_HOST_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Get-Item -LiteralPath "bin/Release/net11.0/$modId-$version.zip"
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item -LiteralPath $package.FullName -Destination dist
+
+      - name: Attest mod package provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: dist/*.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mod-package
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: mod-package
+          path: dist
+
+      - name: Generate registry manifest and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mod_id=makitoid.chat-minimize
+          version=${GITHUB_REF_NAME#v}
+          asset="$mod_id-$version.zip"
+          sha=$(sha256sum "dist/$asset" | cut -d ' ' -f 1)
+          source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$asset"
+          jq -n --arg id "$mod_id" --arg version "$version" --arg url "$source_url" --arg sha "$sha" '
+            {
+              "$schema": "../../schemas/mod.schema.json",
+              id: $id,
+              category: "appearance",
+              versions: [{version: $version, sourceUrl: $url, sha256: $sha, channels: ["stable"]}]
+            }' > dist/mod.json
+          gh release create "$GITHUB_REF_NAME" "dist/$asset" dist/mod.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Chat Minimize $version" \
+            --notes "Windows x64 mod package for Everywhere. Import the ZIP from Everywhere's Mods page. The separate mod.json is for registry submission."
